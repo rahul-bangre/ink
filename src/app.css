@@ -1,55 +1,22 @@
 :root {
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-ui: "Albert Sans Variable", "Avenir Next", sans-serif;
 
-  --bg: #ffffff;
-  --bg-side: #f7f7f8;
-  --bg-raised: #ffffff;
-  --bg-desk: #ececee;
-  --line: rgba(0, 0, 0, 0.08);
-  --line-strong: rgba(0, 0, 0, 0.14);
-  --text: #1b1b1f;
-  --text-2: #5e5e66;
-  --text-3: #9a9aa2;
-  --hover: rgba(0, 0, 0, 0.04);
-  --selected: rgba(0, 0, 0, 0.06);
-  --accent: #a8761a;
-  --accent-hover: #946715;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(168, 118, 26, 0.14);
-  --ok: #1f8a4c;
-  --warn: #b26a00;
-  --err: #cc3b30;
-  --selection: rgba(168, 118, 26, 0.2);
-  --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 8px 28px rgba(0, 0, 0, 0.14);
+  --frame: #0e0e0f;
+  --canvas: #19191b;
+  --dots: #38383c;
+  --desk: #2a2a2d;
+  --cover: #1c1c1e;
+  --spine: #141415;
+  --line: #3a3a3d;
+  --line-strong: #48484c;
+  --text: #ededeb;
+  --text-2: #a6a6a3;
+  --text-2-desk: #b4b4b1;
+  --hover: rgba(255, 255, 255, 0.07);
+  --accent-ink: #1d0d07;
+  --err: #ff8f85;
 
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #18181a;
-    --bg-side: #1f1f22;
-    --bg-raised: #2a2a2e;
-    --bg-desk: #111113;
-    --line: rgba(255, 255, 255, 0.07);
-    --line-strong: rgba(255, 255, 255, 0.13);
-    --text: #ededef;
-    --text-2: #a0a0a8;
-    --text-3: #6b6b73;
-    --hover: rgba(255, 255, 255, 0.05);
-    --selected: rgba(255, 255, 255, 0.09);
-    --accent: #e2b04a;
-    --accent-hover: #ecbe5c;
-    --accent-ink: #1a1405;
-    --accent-soft: rgba(226, 176, 74, 0.14);
-    --ok: #5fc48a;
-    --warn: #e8a13a;
-    --err: #f0645a;
-    --selection: rgba(226, 176, 74, 0.22);
-    --shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 10px 32px rgba(0, 0, 0, 0.5);
-
-    color-scheme: dark;
-  }
+  color-scheme: dark;
 }
 
 *,
@@ -67,10 +34,9 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background: var(--frame);
   color: var(--text);
-  font: 400 13px/20px var(--font-ui);
-  letter-spacing: -0.08px;
+  font: 500 15px/20px var(--font-ui);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -81,6 +47,75 @@ input,
 textarea {
   user-select: text;
   -webkit-user-select: text;
+}
+
+.ui button,
+.ui input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: default;
+}
+
+.ui input {
+  outline: none;
+  cursor: text;
+}
+
+.ui input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.ui button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.ui h1,
+.ui h2,
+.ui p {
+  margin: 0;
+}
+
+.panel {
+  background: var(--frame);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.band {
+  width: 5px;
+  height: 18px;
+  flex: none;
+  background: var(--band);
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }
 
 #app {

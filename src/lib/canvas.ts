@@ -1,38 +1,55 @@
+import "./excalidraw-env";
 import "@excalidraw/excalidraw/index.css";
-import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
-import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
+import "./canvas.css";
+import {
+  CaptureUpdateAction,
+  Excalidraw,
+  exportToBlob,
+  exportToSvg,
+  getCommonBounds,
+  newElementWith,
+  restore,
+  serializeAsJSON,
+} from "@excalidraw/excalidraw";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { drawnAs, INVERT } from "./colour";
+import type { View } from "./library.svelte";
+import type { PageCanvas } from "./session";
 
-declare global {
-  interface Window {
-    EXCALIDRAW_ASSET_PATH: string | string[] | undefined;
-  }
+document.documentElement.style.setProperty("--drawing-filter", `invert(${INVERT}) hue-rotate(180deg)`);
+
+export type Tool = "selection" | "freedraw" | "rectangle" | "ellipse" | "arrow" | "text" | "eraser";
+
+export interface CanvasState {
+  tool: string;
+  stroke: string;
 }
 
-window.EXCALIDRAW_ASSET_PATH = "/";
-
-export type CanvasTheme = "light" | "dark";
-
-export interface CanvasHandle {
-  setTheme: (theme: CanvasTheme) => void;
-  destroy: () => void;
+export interface CanvasEvents {
+  onReady(canvas: PageCanvasHandle): void;
+  onEdited(): void;
+  onState(state: CanvasState): void;
+  onView(view: View): void;
 }
 
-// TODO: bring back open, save and image export once ink reads and writes files itself
+export interface PageCanvasHandle extends PageCanvas {
+  setTool(tool: Tool): void;
+  setStroke(color: string): void;
+  finishTyping(): void;
+}
+
 const UI_OPTIONS: ExcalidrawProps["UIOptions"] = {
   canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false },
 };
 
-const menu = createElement(
-  MainMenu,
-  null,
-  createElement(MainMenu.DefaultItems.SearchMenu),
-  createElement(MainMenu.DefaultItems.Help),
-  createElement(MainMenu.DefaultItems.ClearCanvas),
-  createElement(MainMenu.Separator),
-  createElement(MainMenu.DefaultItems.ChangeCanvasBackground),
-);
+const DOT_SPACING = 28;
+const CLOSEST_DOTS = 18;
+const TITLE_AT = { x: 40, y: 28 };
+const CONTENT_AT = { x: 200, y: 110 };
+const THUMBNAIL_PIXELS = 640;
 
 const PICKABLE_FONTS = ["Excalifont", "Nunito", "Lilita One", "Comic Shanns"];
 const LATIN_SAMPLE = "abcABC123éü";
@@ -51,21 +68,150 @@ async function preloadPickableFonts() {
   await Promise.all(PICKABLE_FONTS.map((family) => document.fonts.load(`20px "${family}"`, LATIN_SAMPLE)));
 }
 
-export function mountCanvas(
-  host: HTMLElement,
-  theme: CanvasTheme,
-  onReady?: (api: ExcalidrawImperativeAPI) => void,
-): CanvasHandle {
+export function parseDrawing(content: string) {
+  const drawing = JSON.parse(content);
+  if (!Array.isArray(drawing?.elements)) throw new Error("This file isn't an Excalidraw drawing");
+  return restore(drawing, null, null, { repairBindings: true });
+}
+
+const NOISE = new Set(["version", "versionNonce", "updated", "index", "seed"]);
+
+function signatureOf(elements: readonly ExcalidrawElement[], background: string) {
+  return JSON.stringify([background, elements], (key, value) => (NOISE.has(key) ? undefined : value));
+}
+
+function firstView(elements: readonly ExcalidrawElement[]): View {
+  if (!elements.length) return { scrollX: 0, scrollY: 0, zoom: 1, title: TITLE_AT };
+  const [left, top] = getCommonBounds(elements);
+  const scrollX = CONTENT_AT.x - left;
+  const scrollY = CONTENT_AT.y - top;
+  return { scrollX, scrollY, zoom: 1, title: { x: TITLE_AT.x - scrollX, y: TITLE_AT.y - scrollY } };
+}
+
+function placeDots(dots: HTMLElement, { scrollX, scrollY, zoom }: View) {
+  let spacing = DOT_SPACING * zoom;
+  while (spacing < CLOSEST_DOTS) spacing *= 2;
+  dots.style.backgroundSize = `${spacing}px ${spacing}px`;
+  dots.style.backgroundPosition = `${scrollX * zoom}px ${scrollY * zoom}px`;
+}
+
+export function mountCanvas(host: HTMLElement, content: string, savedView: View | null, events: CanvasEvents) {
+  const drawing = parseDrawing(content);
+  let view = savedView ?? firstView(drawing.elements);
+  let api: ExcalidrawImperativeAPI;
+  let ready = false;
+
+  const dots = document.createElement("div");
+  dots.className = "dots";
+  placeDots(dots, view);
+
+  const handle: PageCanvasHandle = {
+    signature: () => signatureOf(api.getSceneElements(), api.getAppState().viewBackgroundColor),
+    content: () => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local"),
+    isMidGesture() {
+      const state = api.getAppState();
+      return state.cursorButton === "down" || !!state.editingTextElement || !!state.newElement;
+    },
+    replace(content) {
+      const next = parseDrawing(content);
+      api.addFiles(Object.values(next.files));
+      api.updateScene({
+        elements: next.elements,
+        appState: { viewBackgroundColor: next.appState.viewBackgroundColor },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      api.history.clear();
+    },
+    setTool: (tool) => api.setActiveTool({ type: tool }),
+    setStroke(strokeColor) {
+      const selected = api.getAppState().selectedElementIds;
+      api.updateScene({
+        elements: api
+          .getSceneElementsIncludingDeleted()
+          .map((element) => (selected[element.id] ? newElementWith(element, { strokeColor }) : element)),
+        appState: { currentItemStrokeColor: strokeColor },
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    },
+    finishTyping() {
+      if (host.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    },
+  };
+
+  const reportState = (state: AppState) =>
+    events.onState({ tool: state.activeTool.type, stroke: state.currentItemStrokeColor });
+
   const root = createRoot(host);
-  const render = (theme: CanvasTheme) =>
-    root.render(
-      createElement(
-        Excalidraw,
-        { theme, excalidrawAPI: onReady, UIOptions: UI_OPTIONS, handleKeyboardGlobally: true, autoFocus: true },
-        menu,
-      ),
-    );
-  render(theme);
+  root.render(
+    createElement(Excalidraw, {
+      theme: "dark",
+      initialData: {
+        elements: drawing.elements,
+        files: drawing.files,
+        appState: {
+          viewBackgroundColor: drawing.appState.viewBackgroundColor,
+          scrollX: view.scrollX,
+          scrollY: view.scrollY,
+          zoom: { value: view.zoom as AppState["zoom"]["value"] },
+        },
+      },
+      excalidrawAPI: (value: ExcalidrawImperativeAPI) => {
+        api = value;
+        if (import.meta.env.TAURI_ENV_DEBUG === "true") (window as any).__canvas = value;
+      },
+      onChange: (_elements, state) => {
+        reportState(state);
+        if (ready) return events.onEdited();
+        if (state.isLoading) return;
+        ready = true;
+        host.querySelector(".excalidraw")?.append(dots);
+        events.onView(view);
+        events.onReady(handle);
+      },
+      onScrollChange: (scrollX, scrollY, zoom) => {
+        if (!ready) return;
+        view = { ...view, scrollX, scrollY, zoom: zoom.value };
+        placeDots(dots, view);
+        events.onView(view);
+      },
+      UIOptions: UI_OPTIONS,
+      handleKeyboardGlobally: true,
+      autoFocus: true,
+    }),
+  );
   preloadPickableFonts().catch((error) => console.error("Could not preload canvas fonts", error));
-  return { setTheme: render, destroy: () => root.unmount() };
+  return () => root.unmount();
+}
+
+export function bandStyle(band: string) {
+  return `--band: ${band}; --band-under-filter: ${drawnAs(band)}`;
+}
+
+export async function thumbnail(content: string): Promise<string | null> {
+  const { elements, files } = parseDrawing(content);
+  const visible = elements.filter((element) => !element.isDeleted);
+  if (!visible.length) return null;
+  const blob = await exportToBlob({
+    elements: visible,
+    files,
+    appState: { exportBackground: false, exportWithDarkMode: false },
+    maxWidthOrHeight: THUMBNAIL_PIXELS,
+    exportPadding: 12,
+  });
+  return URL.createObjectURL(blob);
+}
+
+export type ExportFormat = "png" | "svg";
+
+export async function exportDrawing(content: string, format: ExportFormat): Promise<Uint8Array> {
+  const { elements, files, appState } = parseDrawing(content);
+  const options = {
+    elements: elements.filter((element) => !element.isDeleted),
+    files,
+    appState: { exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: appState.viewBackgroundColor },
+    exportPadding: 24,
+  };
+  if (format === "svg") return new TextEncoder().encode((await exportToSvg(options)).outerHTML);
+  const blob = await exportToBlob({ ...options, getDimensions: (width: number, height: number) => ({ width: width * 2, height: height * 2, scale: 2 }) });
+  return new Uint8Array(await blob.arrayBuffer());
 }

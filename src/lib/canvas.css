@@ -1,0 +1,53 @@
+.page-canvas .excalidraw.theme--dark {
+  --theme-filter: var(--drawing-filter);
+  --color-selection: var(--band-under-filter);
+  --color-primary: var(--band);
+  --color-slider-track: var(--band);
+  --color-primary-darker: var(--band);
+  --color-primary-darkest: var(--band);
+  --color-primary-hover: var(--band);
+  --color-surface-primary-container: color-mix(in srgb, var(--band) 24%, var(--frame));
+  --color-on-primary-container: var(--text);
+  --color-surface-low: var(--canvas);
+  --color-surface-high: var(--line);
+  --island-bg-color: var(--frame);
+  --popup-bg-color: var(--frame);
+  --sidebar-bg-color: var(--frame);
+  --sidebar-border-color: var(--line);
+  --default-border-color: var(--line);
+  --dialog-border-color: var(--line);
+  --ui-font: var(--font-ui);
+}
+
+.page-canvas .dots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--dots) 1.2px, transparent 1.3px);
+  mix-blend-mode: lighten;
+}
+
+.page-canvas .App-menu_top__left > :not(.selected-shape-actions),
+.page-canvas .shapes-section,
+.page-canvas .layer-ui__wrapper__top-right > :not(.exc-stats),
+.page-canvas .layer-ui__wrapper__footer {
+  display: none !important;
+}
+
+.page-canvas .App-menu_top {
+  display: block;
+}
+
+.page-canvas .App-menu_top__left {
+  position: absolute;
+  top: 0;
+  right: 4px;
+}
+
+.page-canvas .App-menu__left {
+  right: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+}
