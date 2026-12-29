@@ -21,11 +21,14 @@
 
 .page-canvas .dots {
   position: absolute;
-  inset: 0;
-  z-index: 3;
+  top: 0;
+  left: 0;
+  width: calc(160% + 60px);
+  height: calc(160% + 60px);
   pointer-events: none;
-  background-image: radial-gradient(circle, var(--dots) 1.2px, transparent 1.3px);
-  mix-blend-mode: lighten;
+  background: radial-gradient(circle, var(--dots) 1.2px, transparent 1.3px) 0 0 / 28px 28px;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .page-canvas .App-menu_top__left > :not(.selected-shape-actions),

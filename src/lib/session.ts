@@ -27,7 +27,6 @@ export type SaveStatus = "saved" | "saving" | "failed";
 
 export interface SessionEvents {
   onStatus(status: SaveStatus, error?: unknown): void;
-  onReloaded(): void;
   onKeptBoth(original: string, mine: string): void;
   onGone(path: string): void;
 }
@@ -161,7 +160,6 @@ export class PageSession {
     }
     this.page = { ...this.page, version: outcome.version };
     this.savedSignature = this.canvas.signature();
-    this.events.onReloaded();
   }
 
   private recheckSoon(check: DiskCheck) {

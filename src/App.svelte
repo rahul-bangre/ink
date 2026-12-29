@@ -130,8 +130,8 @@
     await refresh();
   }
 
-  const renamePage = (from: string, name: string) =>
-    run(() => relocatePage(from, (path) => api.renamePage(path, name)));
+  const askPageName = (page: Page) =>
+    askName("Rename page", page.name, "Rename", (name) => relocatePage(page.path, (path) => api.renamePage(path, name)));
 
   async function renameNotebook(from: string, name: string) {
     let to = from;
@@ -181,7 +181,7 @@
       action: () => void run(() => relocatePage(page.path, (path) => api.movePage(path, n.path))),
     }));
     openMenu(event, [
-      { label: "Rename…", action: () => askName("Rename page", page.name, "Rename", (name) => relocatePage(page.path, (path) => api.renamePage(path, name))) },
+      { label: "Rename…", action: () => askPageName(page) },
       ...moves,
       { label: "Show in Finder", action: () => void run(() => api.reveal(page.path)) },
       "sep",
@@ -309,10 +309,9 @@
           toast(`“${pageName(path)}” was moved or deleted outside ink`);
           void run(() => afterPageClosed());
         }}
-        onRename={(name) => renamePage(path, name)}
       />
     {/key}
-    <PageStrip {pages} current={path} onOpen={openPage} onNew={newPage} onMenu={pageMenu} />
+    <PageStrip {pages} current={path} onOpen={openPage} onNew={newPage} onMenu={pageMenu} onRename={askPageName} />
   </main>
 {:else}
   <Shelf

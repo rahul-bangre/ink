@@ -47,7 +47,7 @@ const UI_OPTIONS: ExcalidrawProps["UIOptions"] = {
 
 const DOT_SPACING = 28;
 const CLOSEST_DOTS = 18;
-const TITLE_AT = { x: 40, y: 28 };
+const SEE_THROUGH = "transparent";
 const CONTENT_AT = { x: 200, y: 110 };
 const THUMBNAIL_PIXELS = 640;
 
@@ -81,22 +81,30 @@ function signatureOf(elements: readonly ExcalidrawElement[], background: string)
 }
 
 function firstView(elements: readonly ExcalidrawElement[]): View {
-  if (!elements.length) return { scrollX: 0, scrollY: 0, zoom: 1, title: TITLE_AT };
+  if (!elements.length) return { scrollX: 0, scrollY: 0, zoom: 1 };
   const [left, top] = getCommonBounds(elements);
-  const scrollX = CONTENT_AT.x - left;
-  const scrollY = CONTENT_AT.y - top;
-  return { scrollX, scrollY, zoom: 1, title: { x: TITLE_AT.x - scrollX, y: TITLE_AT.y - scrollY } };
+  return { scrollX: CONTENT_AT.x - left, scrollY: CONTENT_AT.y - top, zoom: 1 };
 }
 
 function placeDots(dots: HTMLElement, { scrollX, scrollY, zoom }: View) {
   let spacing = DOT_SPACING * zoom;
   while (spacing < CLOSEST_DOTS) spacing *= 2;
-  dots.style.backgroundSize = `${spacing}px ${spacing}px`;
-  dots.style.backgroundPosition = `${scrollX * zoom}px ${scrollY * zoom}px`;
+  while (spacing >= 2 * CLOSEST_DOTS) spacing /= 2;
+  const offset = (scroll: number) => ((scroll * zoom) % spacing) - spacing;
+  dots.style.transform = `translate(${offset(scrollX)}px, ${offset(scrollY)}px) scale(${spacing / DOT_SPACING})`;
+}
+
+function keepUnchanged(current: readonly ExcalidrawElement[], next: readonly ExcalidrawElement[]) {
+  const known = new Map(current.map((element) => [element.id, element]));
+  return next.map((element) => {
+    const existing = known.get(element.id);
+    return existing && JSON.stringify(existing) === JSON.stringify(element) ? existing : element;
+  });
 }
 
 export function mountCanvas(host: HTMLElement, content: string, savedView: View | null, events: CanvasEvents) {
   const drawing = parseDrawing(content);
+  let background = drawing.appState.viewBackgroundColor;
   let view = savedView ?? firstView(drawing.elements);
   let api: ExcalidrawImperativeAPI;
   let ready = false;
@@ -106,18 +114,24 @@ export function mountCanvas(host: HTMLElement, content: string, savedView: View 
   placeDots(dots, view);
 
   const handle: PageCanvasHandle = {
-    signature: () => signatureOf(api.getSceneElements(), api.getAppState().viewBackgroundColor),
-    content: () => serializeAsJSON(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles(), "local"),
+    signature: () => signatureOf(api.getSceneElements(), background),
+    content: () =>
+      serializeAsJSON(
+        api.getSceneElementsIncludingDeleted(),
+        { ...api.getAppState(), viewBackgroundColor: background },
+        api.getFiles(),
+        "local",
+      ),
     isMidGesture() {
       const state = api.getAppState();
       return state.cursorButton === "down" || !!state.editingTextElement || !!state.newElement;
     },
     replace(content) {
       const next = parseDrawing(content);
+      background = next.appState.viewBackgroundColor;
       api.addFiles(Object.values(next.files));
       api.updateScene({
-        elements: next.elements,
-        appState: { viewBackgroundColor: next.appState.viewBackgroundColor },
+        elements: keepUnchanged(api.getSceneElementsIncludingDeleted(), next.elements),
         captureUpdate: CaptureUpdateAction.NEVER,
       });
       api.history.clear();
@@ -141,6 +155,11 @@ export function mountCanvas(host: HTMLElement, content: string, savedView: View 
   const reportState = (state: AppState) =>
     events.onState({ tool: state.activeTool.type, stroke: state.currentItemStrokeColor });
 
+  // XXX: Excalidraw reuses its cached shape images for wheel zoom but redraws them all on every step of a WebKit pinch
+  const reuseShapeImages = (shouldCacheIgnoreZoom: boolean) => () => api?.updateScene({ appState: { shouldCacheIgnoreZoom } });
+  host.addEventListener("gesturestart", reuseShapeImages(true));
+  host.addEventListener("gestureend", reuseShapeImages(false));
+
   const root = createRoot(host);
   root.render(
     createElement(Excalidraw, {
@@ -149,7 +168,7 @@ export function mountCanvas(host: HTMLElement, content: string, savedView: View 
         elements: drawing.elements,
         files: drawing.files,
         appState: {
-          viewBackgroundColor: drawing.appState.viewBackgroundColor,
+          viewBackgroundColor: SEE_THROUGH,
           scrollX: view.scrollX,
           scrollY: view.scrollY,
           zoom: { value: view.zoom as AppState["zoom"]["value"] },
@@ -164,13 +183,12 @@ export function mountCanvas(host: HTMLElement, content: string, savedView: View 
         if (ready) return events.onEdited();
         if (state.isLoading) return;
         ready = true;
-        host.querySelector(".excalidraw")?.append(dots);
-        events.onView(view);
+        host.querySelector(".excalidraw")?.prepend(dots);
         events.onReady(handle);
       },
       onScrollChange: (scrollX, scrollY, zoom) => {
         if (!ready) return;
-        view = { ...view, scrollX, scrollY, zoom: zoom.value };
+        view = { scrollX, scrollY, zoom: zoom.value };
         placeDots(dots, view);
         events.onView(view);
       },

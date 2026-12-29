@@ -45,7 +45,7 @@ function open() {
       canvas.drawing = content;
     },
   };
-  const events = { onStatus: vi.fn(), onReloaded: vi.fn(), onKeptBoth: vi.fn(), onGone: vi.fn() };
+  const events = { onStatus: vi.fn(), onKeptBoth: vi.fn(), onGone: vi.fn() };
   const session = new PageSession({ path: PAGE, version: "original" }, canvas, disk, events);
   const draw = (drawing: string) => {
     canvas.drawing = drawing;
@@ -76,11 +76,12 @@ test("changes that don't alter the drawing never touch the file", async () => {
 });
 
 test("the app's own save is not mistaken for an outside change", async () => {
-  const { session, draw, events } = open();
+  const { canvas, session, draw } = open();
+  const replace = vi.spyOn(canvas, "replace");
   draw("mine");
   await session.flush();
   await session.checkDisk();
-  expect(events.onReloaded).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test("an outside change is shown when nothing is unsaved, and isn't written back", async () => {

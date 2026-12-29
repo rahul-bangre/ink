@@ -9,8 +9,9 @@
     onOpen: (path: string) => void;
     onNew: () => void;
     onMenu: (event: MouseEvent, page: Page) => void;
+    onRename: (page: Page) => void;
   }
-  let { pages, current, onOpen, onNew, onMenu }: Props = $props();
+  let { pages, current, onOpen, onNew, onMenu, onRename }: Props = $props();
 
   function keepInView(button: HTMLElement, isCurrent: boolean) {
     const update = (isCurrent: boolean) => {
@@ -32,9 +33,11 @@
         title={page.name}
         use:keepInView={page.path === current}
         onclick={() => onOpen(page.path)}
+        ondblclick={() => onRename(page)}
         oncontextmenu={(event) => onMenu(event, page)}
       >
-        <Thumbnail {page} />
+        <span class="thumbnail"><Thumbnail {page} /></span>
+        <span class="name ellipsis">{page.name}</span>
       </button>
     {/each}
   </div>
@@ -61,13 +64,27 @@
   }
   .page {
     width: 104px;
-    height: 68px;
     flex: none;
+    color: var(--text-2);
+  }
+  .thumbnail {
+    display: block;
+    height: 68px;
     padding: 5px;
     border-radius: 5px;
     background: var(--canvas);
   }
+  .name {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+  }
   .page.current {
+    color: var(--text);
+  }
+  .page.current .thumbnail {
     box-shadow: 0 0 0 2px var(--band);
   }
   .new {

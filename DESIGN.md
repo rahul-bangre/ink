@@ -39,7 +39,7 @@ Albert Sans, bundled with the app. Drawing text stays in Excalidraw's own fonts.
 | Role | Size / line | Weight | Tracking |
 |---|---|---|---|
 | Controls, tabs | 15 / 20 | 500, 600 when active | 0 |
-| Page title on the canvas | 30 / 36 | 700 | -0.7px |
+| Page name in the strip | 12 / 16 | 500 | 0 |
 | Notebooks heading | 34 / 40 | 700 | -1px |
 | Cover title | 40 / 44 | 700 | -1.2px |
 
@@ -49,13 +49,13 @@ Albert Sans, bundled with the app. Drawing text stays in Excalidraw's own fonts.
   18px side padding, with a 5 x 18 band before the name. The active tab is filled with `--canvas`,
   so it joins the page. Right side: "Saved", Notebooks, Export. *Added:* the Notebooks
   button. History is not built, so it has no button yet. Leave room for the traffic lights.
-* **Page title:** 40px from the left, 28px below the bar. It belongs to the canvas and scrolls with it.
 * **Tool palette:** floats 20px from the left, vertically centred. `--frame`, 1px `--line`,
   radius 10, padding 4. Buttons are 44 x 44, radius 7, 20px Lucide icons at 1.9 stroke. Order: select,
   pen, rectangle, ellipse, arrow, text, eraser, divider, four stroke colours (20px dots, the current
   one ringed in the accent).
 * **Page strip:** floats centred, 16px from the bottom, same panel style, padding 8, gap 8.
   Thumbnails are 104 x 68, radius 5, and the current one has a 2px accent ring. A + adds a page.
+  *Changed:* the page name sits under its thumbnail instead of on the canvas. Double-click renames it.
   *Added:* with many pages the strip scrolls sideways.
 * **Style panel** (*added*): Excalidraw's own style controls in the panel style, on the right, shown while a
   drawing tool or a shape is selected.
@@ -72,9 +72,9 @@ Albert Sans, bundled with the app. Drawing text stays in Excalidraw's own fonts.
 
 ## Changes made outside ink
 
-A short message under the top bar says what happened. With nothing unsaved, the page updates in place.
-With unsaved strokes, the outside file is left alone and the strokes continue on a new page named
-"… (my version)".
+With nothing unsaved, the page updates in place without a message, so another program can stream changes
+into it. With unsaved strokes, the outside file is left alone, the strokes continue on a new page named
+"… (my version)", and a short message under the top bar says so.
 
 ## Not designed yet
 

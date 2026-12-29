@@ -71,7 +71,6 @@ export interface View {
   scrollX: number;
   scrollY: number;
   zoom: number;
-  title: { x: number; y: number };
 }
 
 export const views = {
